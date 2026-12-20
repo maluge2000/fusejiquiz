@@ -217,12 +217,11 @@
   const MAX_CELL = 88; // 短い問題でもマスが大きくなりすぎないように
   const chars = (s) => Array.from(s); // 絵文字なども1文字として数える
   const clean = (s) => s.replace(/[\r\n]/g, "").trim();
-  const COMMAS = new Set(["、", "，", ","]);
   const QUESTION = new Set(["？", "?"]);
 
-  // 最初から開いておくマス：文中の読点と、最後の「？」
+  // 最初から開いておくマス：文中の読点「、」と、最後の「？」（カンマ「,」「，」は伏せたまま）
   function isPreOpen(cs, i) {
-    if (COMMAS.has(cs[i])) return true;
+    if (cs[i] === "、") return true;
     return i === cs.length - 1 && QUESTION.has(cs[i]);
   }
 
