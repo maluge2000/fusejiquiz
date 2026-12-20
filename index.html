@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="伏せ字クイズ">
+<meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
+<title>伏せ字クイズメーカー</title>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --ink: #1d2330;
+    --muted: #6b7280;
+    --line: #ddd7ca;
+    --accent: #1f3a5f;
+    --accent-ink: #ffffff;
+    --tile: #1f3a5f;
+    --tile-num: rgba(255, 255, 255, .75);
+    --open: #fbf3dc;
+    --open-ink: #1d2330;
+    --open-line: #e6d9b3;
+    --field: #f8f6f1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121418;
+      --card: #1b1e24;
+      --ink: #e8eaee;
+      --muted: #9097a3;
+      --line: #2c313a;
+      --accent: #7fa6d9;
+      --accent-ink: #0f1318;
+      --tile: #34507a;
+      --tile-num: rgba(232, 238, 246, .8);
+      --open: #2a2e36;
+      --open-ink: #f2f3f5;
+      --open-line: #3a404b;
+      --field: #15181d;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121418; --card: #1b1e24; --ink: #e8eaee; --muted: #9097a3; --line: #2c313a;
+    --accent: #7fa6d9; --accent-ink: #0f1318; --tile: #34507a; --tile-num: rgba(232, 238, 246, .8);
+    --open: #2a2e36; --open-ink: #f2f3f5; --open-line: #3a404b; --field: #15181d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    line-height: 1.6;
+    -webkit-text-size-adjust: 100%;
+  }
+  .hidden { display: none !important; }
+
+  /* ---------- 作成画面 ---------- */
+  #make {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+             calc(32px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: .85rem; margin: 0 0 16px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  textarea {
+    width: 100%;
+    font: inherit;
+    font-size: 16px; /* iPhoneでズームさせない */
+    color: var(--ink);
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    min-height: 120px;
+    resize: vertical;
+  }
+  textarea::placeholder { color: var(--muted); }
+  @media (orientation: landscape) and (max-height: 500px) {
+    #make .sub { display: none; }
+    textarea { min-height: 88px; }
+  }
+  button {
+    font: inherit;
+    font-weight: 600;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    cursor: pointer;
+    white-space: nowrap;
+    touch-action: manipulation; /* 連続タップで画面がズームしないように */
+    -webkit-tap-highlight-color: transparent;
+  }
+  button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  button:disabled { opacity: .35; cursor: default; }
+  .count { font-size: .8rem; color: var(--muted); text-align: right; margin: 4px 0 8px; }
+  .err { color: #d9534f; font-size: .85rem; min-height: 1.2em; margin-bottom: 4px; }
+  #btnMake { width: 100%; }
+
+  /* ---------- 伏せ字画面（画面いっぱい） ---------- */
+  #play {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    gap: 10px;
+    padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right))
+             calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+    background: var(--bg);
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+  }
+  .board {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .side { display: flex; gap: 8px; }
+  .status { font-size: .85rem; color: var(--muted); white-space: nowrap; }
+  .status b { font-size: 1.1rem; color: var(--ink); }
+
+  /* 横画面：右に細いボタン列 */
+  @media (orientation: landscape) {
+    #play { flex-direction: row; }
+    .side { flex-direction: column; justify-content: center; width: 112px; flex: 0 0 auto; }
+    .side button { width: 100%; padding: 10px 6px; font-size: .9rem; }
+    .status { text-align: center; margin-bottom: 4px; }
+  }
+  /* 縦画面：下にボタン行 */
+  @media (orientation: portrait) {
+    #play { flex-direction: column; }
+    .side { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+    .side button { grid-column: span 2; }
+    .side #btnCopy, .side #btnBack { grid-column: span 3; }
+    .side .status { grid-column: 1 / -1; text-align: center; }
+    .side .status br { display: none; }
+    .side .status b { margin-left: 6px; }
+    .side button { padding: 10px 4px; font-size: .9rem; }
+  }
+
+  .grid {
+    --s: 40px;
+    display: grid;
+    gap: var(--gap, 4px);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .cell {
+    width: var(--s);
+    height: var(--s);
+    border-radius: calc(var(--s) * .14);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(var(--s) * .6);
+    font-weight: 700;
+    line-height: 1;
+    background: var(--tile);
+    color: var(--tile-num);
+    border: 1px solid transparent;
+    padding: 0;
+    transition: transform .12s ease, background .2s ease;
+  }
+  .cell .num { font-size: calc(var(--s) * .42); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+  .cell .num.d3 { font-size: calc(var(--s) * .32); }
+  .cell.open { background: var(--open); color: var(--open-ink); border-color: var(--open-line); }
+  .cell:active:not(.open) { transform: scale(.94); }
+</style>
+</head>
+<body>
+
+  <!-- 作成画面 -->
+  <section id="make">
+    <h1>伏せ字クイズメーカー</h1>
+    <p class="sub">問題文を入れると、1文字ずつ開けられる伏せ字のマスに変換します。iPhoneは横向きがおすすめです。</p>
+    <div class="card">
+      <textarea id="q" placeholder="問題文を入力（例：日本でいちばん高い山は？）"></textarea>
+      <div class="count" id="qcount">0文字</div>
+      <div class="err" id="makeErr"></div>
+      <button id="btnMake">変換する</button>
+    </div>
+  </section>
+
+  <!-- 伏せ字画面 -->
+  <section id="play" class="hidden">
+    <div class="board" id="board">
+      <div class="grid" id="grid"></div>
+    </div>
+    <div class="side">
+      <div class="status">開けた文字<br><b id="opened">0</b> / <span id="total">0</span></div>
+      <button class="secondary" id="btnUndo">1つ戻す</button>
+      <button class="secondary" id="btnReset">伏せ直す</button>
+      <button class="secondary" id="btnRevealAll">全部開ける</button>
+      <button class="secondary" id="btnCopy">コピー</button>
+      <button id="btnBack">問題を作る</button>
+    </div>
+  </section>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const MAX_LEN = 150;
+  const MAX_CELL = 88; // 短い問題でもマスが大きくなりすぎないように
+  const chars = (s) => Array.from(s); // 絵文字なども1文字として数える
+  const clean = (s) => s.replace(/[\r\n]/g, "").trim();
+  const COMMAS = new Set(["、", "，", ","]);
+  const QUESTION = new Set(["？", "?"]);
+
+  // 最初から開いておくマス：文中の読点と、最後の「？」
+  function isPreOpen(cs, i) {
+    if (COMMAS.has(cs[i])) return true;
+    return i === cs.length - 1 && QUESTION.has(cs[i]);
+  }
+
+  let state = null;
+
+  $("q").addEventListener("input", () => {
+    $("qcount").textContent = `${chars(clean($("q").value)).length}文字`;
+  });
+
+  $("btnMake").addEventListener("click", () => {
+    const q = clean($("q").value);
+    if (!q) { $("makeErr").textContent = "問題文を入れてください"; return; }
+    if (chars(q).length > MAX_LEN) { $("makeErr").textContent = `${MAX_LEN}文字までにしてください`; return; }
+    $("makeErr").textContent = "";
+    $("q").blur();
+    $("make").classList.add("hidden");
+    $("play").classList.remove("hidden");
+    startPlay(q);
+  });
+
+  function startPlay(q) {
+    const cs = chars(q);
+    const pre = cs.map((_, i) => isPreOpen(cs, i));
+    state = { q, cs, pre, open: pre.slice(), undo: [] };
+    $("total").textContent = pre.filter((p) => !p).length;
+    renderGrid();
+    layout();
+  }
+
+  // 画面の縦横に合わせて、マスがいちばん大きくなる列数を選ぶ
+  function layout() {
+    if (!state || $("play").classList.contains("hidden")) return;
+    const board = $("board");
+    const W = board.clientWidth;
+    const H = board.clientHeight;
+    const N = state.cs.length;
+    const gap = Math.max(3, Math.min(6, Math.round(Math.min(W, H) / 80)));
+    let best = { s: 0, cols: 1 };
+    for (let cols = 1; cols <= N; cols++) {
+      const rows = Math.ceil(N / cols);
+      const s = Math.min((W - (cols - 1) * gap) / cols, (H - (rows - 1) * gap) / rows);
+      if (s > best.s + 0.5) best = { s, cols };
+    }
+    const g = $("grid");
+    g.style.setProperty("--gap", `${gap}px`);
+    g.style.setProperty("--s", `${Math.floor(Math.min(best.s, MAX_CELL))}px`);
+    g.style.gridTemplateColumns = `repeat(${best.cols}, auto)`;
+  }
+
+  function renderGrid() {
+    const g = $("grid");
+    g.innerHTML = "";
+    let num = 0; // 最初から開いているマス（読点・最後の？）は番号に数えない
+    state.cs.forEach((ch, i) => {
+      if (!state.pre[i]) num++;
+      const b = document.createElement("button");
+      b.className = "cell";
+      b.type = "button";
+      if (state.open[i]) {
+        b.classList.add("open");
+        b.tabIndex = -1; // 開いたマスはタップしても何も起きない
+        b.textContent = ch === " " ? "　" : ch;
+      } else {
+        const n = document.createElement("span");
+        n.className = num >= 100 ? "num d3" : "num";
+        n.textContent = num;
+        b.append(n);
+        b.setAttribute("aria-label", `${num}文字目を開く`);
+        b.onclick = () => { change(() => { state.open[i] = true; }); };
+      }
+      g.append(b);
+    });
+    $("opened").textContent = state.open.filter((o, i) => o && !state.pre[i]).length;
+    $("btnUndo").disabled = state.undo.length === 0;
+  }
+
+  // 操作の前の状態を覚えてから変更する（1つ戻す用）
+  function change(fn) {
+    const before = state.open.slice();
+    fn();
+    if (state.open.some((o, i) => o !== before[i])) state.undo.push(before);
+    renderGrid();
+  }
+
+  // 番号を丸数字にする：1〜50は①〜㊿、51〜70は❶〜⓴（黒丸数字は20までしかない）
+  function circled(n) {
+    if (n <= 20) return String.fromCodePoint(0x2460 + n - 1);   // ①〜⑳
+    if (n <= 35) return String.fromCodePoint(0x3251 + n - 21);  // ㉑〜㉟
+    if (n <= 50) return String.fromCodePoint(0x32B1 + n - 36);  // ㊱〜㊿
+    const m = n - 50;
+    if (m <= 10) return String.fromCodePoint(0x2776 + m - 1);   // ❶〜❿
+    if (m <= 20) return String.fromCodePoint(0x24EB + m - 11);  // ⓫〜⓴
+    return `(${n})`;                                            // 71以降は対応する文字がない
+  }
+
+  function boardText() {
+    let num = 0;
+    return state.cs.map((ch, i) => {
+      if (!state.pre[i]) num++;
+      return state.open[i] ? ch : circled(num);
+    }).join("");
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // https以外で開いたときなどの予備の方法
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.append(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    }
+  }
+
+  let copyTimer;
+  $("btnCopy").addEventListener("click", async () => {
+    const ok = await copyText(boardText());
+    const b = $("btnCopy");
+    b.textContent = ok ? "コピー済み" : "失敗";
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => (b.textContent = "コピー"), 1500);
+  });
+
+  $("btnUndo").addEventListener("click", () => {
+    if (!state.undo.length) return;
+    state.open = state.undo.pop();
+    renderGrid();
+  });
+  $("btnReset").addEventListener("click", () => change(() => { state.open = state.pre.slice(); }));
+  $("btnRevealAll").addEventListener("click", () => change(() => { state.open = state.open.map(() => true); }));
+  $("btnBack").addEventListener("click", () => {
+    $("q").value = state.q;
+    $("q").dispatchEvent(new Event("input"));
+    $("play").classList.add("hidden");
+    $("make").classList.remove("hidden");
+  });
+
+  // 回転やSafariのバーの出入りで広さが変わったら並べ直す
+  new ResizeObserver(() => requestAnimationFrame(layout)).observe($("board"));
+})();
+</script>
+</body>
+</html>
